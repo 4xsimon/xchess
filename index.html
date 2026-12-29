@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07080c">
+  <meta name="color-scheme" content="dark">
+  <title>Hetman — darmowa analiza partii szachowych</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%99%9B%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/chessground/chessground.base.css">
+  <link rel="stylesheet" href="vendor/chessground/chessground.cburnett.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+  <script>
+    // Moduły ES nie działają z file:// — pokaż wyjaśnienie zamiast martwej strony.
+    if (location.protocol === 'file:') {
+      addEventListener('DOMContentLoaded', () => {
+        const toast = document.getElementById('toast');
+        toast.textContent = 'Uruchom przez lokalny serwer (patrz README.md), nie przez dwuklik.';
+        toast.hidden = false;
+      });
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">♛</span><span>Hetman</span></div>
+    <p class="tagline">Darmowa analiza partii w Twojej przeglądarce</p>
+  </header>
+
+  <main class="layout">
+    <section class="board-column" aria-label="Szachownica">
+      <div class="player" id="playerTop">
+        <span class="player-dot black" id="topDot"></span>
+        <span class="player-name" id="topName">Czarne</span>
+        <span class="player-acc" id="topAcc"></span>
+      </div>
+
+      <div class="board-stage">
+        <div class="eval-bar" id="evalBar" role="img" aria-label="Pasek oceny pozycji">
+          <div class="eval-fill" id="evalFill"></div>
+          <span class="eval-label" id="evalLabel">0.0</span>
+        </div>
+        <div class="board-frame" id="boardFrame">
+          <div id="board" class="board"></div>
+        </div>
+      </div>
+
+      <div class="player" id="playerBottom">
+        <span class="player-dot white" id="bottomDot"></span>
+        <span class="player-name" id="bottomName">Białe</span>
+        <span class="player-acc" id="bottomAcc"></span>
+      </div>
+
+      <div class="whatif-banner glass" id="whatIfBanner" hidden>
+        <span id="whatIfText">Tryb „Co by było, gdyby?” — przesuń figurę.</span>
+        <button type="button" class="btn small" id="btnExitWhatIf">Wróć do partii</button>
+      </div>
+
+      <nav class="controls" aria-label="Nawigacja po partii">
+        <button type="button" class="btn icon" id="btnStart" title="Początek (strzałka w górę)" aria-label="Początek">⏮</button>
+        <button type="button" class="btn icon" id="btnPrev" title="Wstecz (strzałka w lewo)" aria-label="Wstecz">◀</button>
+        <button type="button" class="btn icon" id="btnNext" title="Dalej (strzałka w prawo)" aria-label="Dalej">▶</button>
+        <button type="button" class="btn icon" id="btnEnd" title="Koniec (strzałka w dół)" aria-label="Koniec">⏭</button>
+        <button type="button" class="btn icon" id="btnFlip" title="Obróć planszę (F)" aria-label="Obróć planszę">⇅</button>
+        <button type="button" class="btn toggle" id="btnArrow" aria-pressed="true">Strzałka</button>
+        <button type="button" class="btn toggle" id="btnWhatIf" aria-pressed="false">Co, gdyby?</button>
+      </nav>
+
+      <div class="card glass engine-card">
+        <div class="verdict" id="moveVerdict">Wczytaj partię, aby zacząć.</div>
+        <div class="engine-row">
+          <span class="eval-chip" id="evalText">—</span>
+          <span class="pv" id="pvLine">Linia silnika pojawi się po analizie.</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side-column">
+      <section class="card glass">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" id="tabCom" role="tab" aria-selected="true" aria-controls="panelCom">Chess.com</button>
+          <button type="button" class="tab" id="tabManual" role="tab" aria-selected="false" aria-controls="panelManual">PGN / FEN</button>
+        </div>
+
+        <div id="panelCom" role="tabpanel" aria-labelledby="tabCom">
+          <form class="row" id="comForm">
+            <input type="text" id="comUser" placeholder="Nick z Chess.com" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" required aria-label="Nick z Chess.com">
+            <button type="submit" class="btn primary">Szukaj</button>
+          </form>
+          <select id="comMonth" aria-label="Miesiąc" hidden></select>
+          <p class="status" id="comStatus" aria-live="polite"></p>
+          <ul class="game-list" id="gameList"></ul>
+        </div>
+
+        <div id="panelManual" role="tabpanel" aria-labelledby="tabManual" hidden>
+          <textarea id="pgnInput" rows="7" placeholder="Wklej PGN, np. 1. e4 e5 2. Nf3 Nc6 …" spellcheck="false" aria-label="PGN"></textarea>
+          <button type="button" class="btn primary wide" id="btnLoadPgn">Wczytaj PGN</button>
+          <div class="row">
+            <input type="text" id="fenInput" placeholder="lub wklej FEN" spellcheck="false" autocomplete="off" aria-label="FEN">
+            <button type="button" class="btn" id="btnLoadFen">Wczytaj FEN</button>
+          </div>
+          <p class="status" id="manualStatus" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="card glass">
+        <h2>Analiza</h2>
+        <div class="row">
+          <select id="depthSelect" aria-label="Głębokość analizy"></select>
+          <button type="button" class="btn primary" id="btnAnalyze" disabled>Analizuj partię</button>
+          <button type="button" class="btn" id="btnCancel" hidden>Przerwij</button>
+        </div>
+        <div class="progress" id="progressWrap" hidden>
+          <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+          <span class="progress-text" id="progressText" aria-live="polite">0%</span>
+        </div>
+        <div class="accuracy" id="accuracyPanel" hidden>
+          <div class="acc-box white-side"><span class="acc-value" id="accWhite">—</span><span class="acc-name" id="accWhiteName">Białe</span></div>
+          <div class="acc-box black-side"><span class="acc-value" id="accBlack">—</span><span class="acc-name" id="accBlackName">Czarne</span></div>
+        </div>
+        <table class="summary" id="summaryTable" hidden>
+          <thead><tr><th scope="col">Białe</th><th scope="col">Ocena ruchu</th><th scope="col">Czarne</th></tr></thead>
+          <tbody id="summaryBody"></tbody>
+        </table>
+        <button type="button" class="link-btn" id="btnClearCache">Wyczyść zapisane analizy</button>
+      </section>
+
+      <section class="card glass">
+        <h2>Przebieg partii</h2>
+        <svg id="evalGraph" class="eval-graph" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Wykres oceny partii"></svg>
+      </section>
+
+      <section class="card glass">
+        <h2>Ruchy</h2>
+        <ol class="move-list" id="moveList"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <dialog class="promotion glass" id="promotionDialog" aria-label="Wybierz figurę do promocji">
+    <form method="dialog">
+      <button value="q" aria-label="Hetman">♛</button>
+      <button value="r" aria-label="Wieża">♜</button>
+      <button value="b" aria-label="Goniec">♝</button>
+      <button value="n" aria-label="Skoczek">♞</button>
+    </form>
+  </dialog>
+
+  <footer class="footer">
+    <p>Hetman to niezależny, darmowy projekt. Nie jest powiązany z Chess.com, ChessRank ani Lichess i nie jest przez nie wspierany. Partie pochodzą z publicznego API Chess.com; analiza odbywa się lokalnie w Twojej przeglądarce. Accuracy to własne oszacowanie.</p>
+    <p>
+      <a href="vendor/stockfish/Copying.txt">Stockfish / Stockfish.js — GPLv3</a> ·
+      <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">kod źródłowy silnika</a> ·
+      <a href="vendor/chessground/LICENSE">Chessground — GPL-3.0-or-later</a> ·
+      <a href="https://github.com/lichess-org/chessground" target="_blank" rel="noopener">kod źródłowy planszy</a> ·
+      <a href="vendor/chess.js/LICENSE">chess.js — BSD-2-Clause</a> ·
+      Figury cburnett (Colin M.L. Burnett) ·
+      <a href="LICENSE">Kod Hetmana — GPL-3.0</a>
+    </p>
+  </footer>
+
+  <div class="toast glass" id="toast" role="status" hidden></div>
+</body>
+</html>
